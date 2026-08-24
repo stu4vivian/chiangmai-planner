@@ -1133,6 +1133,8 @@
     background:rgba(255,255,255,.98);
   }
   .ff-cal-date-spacer{min-width:0;border-right:.5px solid var(--line);}
+  .ff-cal-now-btn{display:flex;align-items:center;justify-content:center;height:100%;padding:0;border:0;border-right:.5px solid var(--line);background:none;color:#ea4335;font-family:inherit;font-size:10px;font-weight:700;line-height:1;cursor:pointer;}
+  .ff-cal-now-btn:active{background:rgba(234,67,53,.1);}
   .ff-cal-date-viewport{min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;}
   .ff-cal-date-viewport::-webkit-scrollbar,.ff-cal-days-viewport::-webkit-scrollbar{display:none;}
   .ff-cal-date-track{height:100%;display:grid;grid-template-columns:repeat(var(--ff-cal-track-columns),minmax(0,1fr));width:calc(100% * var(--ff-cal-track-columns) / var(--ff-cal-columns));}
@@ -1168,6 +1170,10 @@
   .ff-cal-days{position:relative;display:grid;grid-template-columns:repeat(var(--ff-cal-track-columns),minmax(0,1fr));width:calc(100% * var(--ff-cal-track-columns) / var(--ff-cal-columns));min-width:0;height:var(--ff-cal-height);}
   .ff-cal-day{position:relative;min-width:0;height:var(--ff-cal-height);border-right:.5px solid #e6e9ec;background:#fff;scroll-snap-align:start;scroll-snap-stop:always;}
   .ff-cal-day:last-child{border-right:0;}
+  /* 現在時間線（Vivian 2026-08-24）：只畫在今天那一欄，pointer-events:none 才不會擋住點空白格新增。 */
+  .ff-cal-now{position:absolute;left:0;right:0;z-index:13;height:0;border-top:2px solid #ea4335;pointer-events:none;}
+  .ff-cal-now-dot{position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:#ea4335;}
+
   .ff-cal-slot{
     position:relative;
     z-index:1;

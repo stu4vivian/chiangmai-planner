@@ -23,6 +23,7 @@
     suppressCalendarClick: false
   };
   var calendarScrollTimer = null;
+  var nowLineTimer = null;
   var uiStore = window.CNXFineFlowCalendarState && typeof window.CNXFineFlowCalendarState.createStore === 'function' ?
     window.CNXFineFlowCalendarState.createStore() : null;
 
@@ -466,8 +467,36 @@
 
   function dateForDayId(dayId) { return dayDate(dayId); }
 
+  // ── 「現在」──（Vivian 2026-08-24：進頁要停在現在、要有 Google Calendar 那條紅線）
+  // 用裝置本機時鐘（她選的），所以是 getFullYear/getHours 這組本地 getter，不是 toISOString（那是 UTC）。
+  function nowLocal(clock) {
+    var d = clock || new Date();
+    return {
+      date: d.getFullYear() + '-' + padTwo(d.getMonth() + 1) + '-' + padTwo(d.getDate()),
+      minutes: d.getHours() * 60 + d.getMinutes()
+    };
+  }
+
+  // 今天落在旅程期間才回日期字串，否則回空字串（旅程前後開網站就維持原本的「第一天」行為）。
+  function todayInTrip(clock) {
+    var today = nowLocal(clock).date;
+    var start = typeof TRIP !== 'undefined' && TRIP && TRIP.startDate;
+    var end = typeof TRIP !== 'undefined' && TRIP && TRIP.endDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(end || '')) return '';
+    return today >= start && today <= end ? today : '';
+  }
+
   function calendarAnchor() {
-    if (!state.anchorDate) state.anchorDate = (typeof TRIP !== 'undefined' && TRIP && TRIP.startDate) || new Date().toISOString().slice(0, 10);
+    if (!state.anchorDate) {
+      var today = todayInTrip();
+      // 桌機是整頁翻的（一次 count 天），所以今天要對齊到它所屬那一頁的頁首，不然 ‹ › 會歪掉。
+      if (today && calendarIsDesktop()) {
+        var count = calendarVisibleDays();
+        var offset = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(TRIP.startDate + 'T00:00:00Z')) / 86400000);
+        today = addDays(TRIP.startDate, Math.floor(offset / count) * count);
+      }
+      state.anchorDate = clampCalendarAnchor(today || (typeof TRIP !== 'undefined' && TRIP && TRIP.startDate) || nowLocal().date);
+    }
     return state.anchorDate;
   }
 
@@ -705,6 +734,42 @@
     });
   }
 
+  // 現在時間線：只畫在「今天」那一欄（Vivian 選 A 案＝Google Calendar 的做法）。
+  // top 一律經過 calPx()，凌晨收合時才不會飄掉。
+  function nowLinePx(clock) {
+    return calPx(nowLocal(clock).minutes * calendarPixelsPerHour() / 60);
+  }
+
+  function renderNowLine(dateText) {
+    var now = nowLocal();
+    if (dateText !== now.date || !todayInTrip()) return '';
+    return '<div class="ff-cal-now" aria-hidden="true" style="top:' + nowLinePx() + 'px"><span class="ff-cal-now-dot"></span></div>';
+  }
+
+  // 進頁只重畫紅線，不重畫整頁——整頁重繪會打斷她正在拖的卡片、也會洗掉捲動位置。
+  function startNowLineTicker() {
+    clearInterval(nowLineTimer);
+    nowLineTimer = setInterval(function () {
+      var days = document.querySelectorAll('#' + rootId + ' .ff-cal-day');
+      if (!days.length) return;
+      var now = nowLocal();
+      Array.prototype.forEach.call(days, function (day) {
+        var line = day.querySelector('.ff-cal-now');
+        var isToday = day.dataset.date === now.date && !!todayInTrip();
+        if (isToday && !line) day.insertAdjacentHTML('beforeend', renderNowLine(day.dataset.date));
+        else if (isToday && line) line.style.top = nowLinePx() + 'px';
+        else if (line) line.remove();
+      });
+    }, 60000);
+  }
+
+  // 「回到現在」：借用時間軸上方那格原本空白的 spacer（Google Calendar 的「今天」也在這個位置）。
+  // 不在旅程期間就維持原本的空白格——按了也沒有「現在」可回。
+  function renderNowButton() {
+    if (!todayInTrip()) return '<span class="ff-cal-date-spacer"></span>';
+    return '<button type="button" class="ff-cal-date-spacer ff-cal-now-btn" data-action="ff-now" aria-label="回到現在">現在</button>';
+  }
+
   function renderCalendarPage(model) {
     state.dawnHasCards = calendarDawnHasCards(model);
     var visibleDates = {};
@@ -717,7 +782,7 @@
     var days = model.trackDays.map(function (day) {
       var visible = !!visibleDates[day.date];
       return '<section class="ff-cal-day' + (visible ? '' : ' is-buffer') + '" data-date="' + h(day.date) + '" data-day="' + h(day.dayId) + '" data-visible="' + visible + '" data-unscheduled-count="' + (day.unscheduled || []).length + '" data-card-count="' + day.cards.length + '" aria-label="' + h(day.date) + '"' + (visible ? '' : ' aria-hidden="true" inert') + '>' +
-        renderSlots(day) + renderCreateDraft(day) + day.cards.map(function (card) { return renderCalendarCard(card, day); }).join('') + '</section>';
+        renderSlots(day) + renderCreateDraft(day) + day.cards.map(function (card) { return renderCalendarCard(card, day); }).join('') + renderNowLine(day.date) + '</section>';
     }).join('');
     var unscheduledItems = [];
     model.trackDays.forEach(function (day) { (day.unscheduled || []).forEach(function (item) { unscheduledItems.push(item); }); });
@@ -735,15 +800,20 @@
     var stepLabel = model.mobile ? '一天' : model.visibleDayCount + '天';
     return '<div class="ff-calendar" data-version="' + h(model.versionId) + '" data-mobile="' + model.mobile + '" data-anchor-index="' + model.anchorIndex + '" style="--ff-cal-columns:' + model.visibleDayCount + ';--ff-cal-track-columns:' + model.trackDayCount + ';--ff-cal-hour:' + model.pixelsPerHour + 'px;--ff-cal-height:' + calendarHeightPx() + 'px;--ff-track-offset:' + model.trackOffset + '%">' +
       '<div class="ff-cal-toolbar"><button type="button" class="ff-cal-nav" data-action="ff-prev-days" aria-label="往前' + stepLabel + '">‹</button>' + switcher + todoButton + '<button type="button" class="ff-cal-nav" data-action="ff-next-days" aria-label="往後' + stepLabel + '">›</button></div>' +
-      unplanned + '<div class="ff-cal-date-row"><span class="ff-cal-date-spacer"></span><div class="ff-cal-date-viewport"><div class="ff-cal-date-track">' + dates + '</div></div></div>' +
+      unplanned + '<div class="ff-cal-date-row">' + renderNowButton() + '<div class="ff-cal-date-viewport"><div class="ff-cal-date-track">' + dates + '</div></div></div>' +
       '<div class="ff-cal-scroll">' + renderTimeGutter() + '<div class="ff-cal-days-viewport"><div class="ff-cal-days">' + days + '</div></div>' + dawnStrip + empty + '</div>' +
       '<button type="button" class="ff-cal-fab" data-action="ff-add-source" aria-label="新增行程">＋</button>' +
     '</div>';
   }
 
-  // 進頁捲到「畫面上第一張卡的前 30 分」。原本寫死 8.5 小時＝08:30，比 07:30 出門的日子還晚，第一筆看不到。
+  // 進頁的垂直位置：旅程期間就停在「現在」（放在畫面上緣往下 1/3，前後都看得到），
+  // 不在旅程期間才退回原本的「第一張卡前 30 分」。
   function calendarFirstCardScrollTop(scroll) {
     var pixelsPerHour = calendarPixelsPerHour();
+    if (todayInTrip()) {
+      var viewport = scroll.clientHeight || pixelsPerHour * 8;
+      return Math.max(0, nowLinePx() - viewport / 3);
+    }
     // 讀 inline 的 top（render 時就寫死了），不用 offsetTop——這支常在版面還沒排出來時跑，offsetTop 會全是 0。
     var tops = [].map.call(scroll.querySelectorAll('.ff-cal-card'), function (card) { return parseFloat(card.style.top) || 0; })
       .filter(function (top) { return top > 0; });
@@ -784,6 +854,7 @@
         }, 80);
       } else if (nextScroll && priorScrollTop != null) nextScroll.scrollTop = priorScrollTop;
       setupCalendarNativeScroll(root.querySelector('.ff-calendar'));
+      startNowLineTicker();
     } catch (err) {
       state.error = err && err.message ? err.message : '發生未預期的錯誤';
       renderFineFlow();
@@ -1990,6 +2061,16 @@
       }
       if (!calendarIsDesktop() && (requested === 1 || requested === 2 || requested === 3)) state.mobileDayCount = requested;
       state.anchorDate = clampCalendarAnchor(calendarAnchor());
+      state.selectedId = null;
+      state.armedId = null;
+      renderFineFlow();
+      return;
+    }
+    if (action === 'ff-now') {
+      var today = todayInTrip();
+      if (!today) return;
+      state.anchorDate = null;          // 清掉後由 calendarAnchor() 重算今天（桌機會自己對齊頁首）
+      state.calendarInitialScroll = false;   // 讓 render 重跑「捲到現在」那段
       state.selectedId = null;
       state.armedId = null;
       renderFineFlow();
