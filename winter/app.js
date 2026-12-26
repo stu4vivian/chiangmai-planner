@@ -31,15 +31,20 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 // ── 筆記：行程和準備事項共用。S.notes 每則是 {id, p:哪一項, by:v|f, t, d:時間}。這支手機是誰，選一次就記住 ──
 const nf=$('nf'),nt=$('nt');let open=null,late=false,en=null; // en＝正在改的那則筆記
+// 網址變成連結，中文字不算進網址
+const link=t=>t.split(/(https?:\/\/[^\s<>"'\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]+)/).map((x,i)=>{if(i%2==0)return esc(x);
+  const u=x.replace(/[.,;:!?)\]]+$/,'');let n=u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');try{n=decodeURI(n)}catch{}
+  return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.length>32?n.slice(0,31)+'…':n)}</a>${esc(x.slice(u.length))}`}).join('');
 let sel=null; // 點自己的筆記才會出現「刪除」
-const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d),my=m.by==me,g=my?'button':'div',i=esc(m.id);return `<${g} class="nt" ${my?`data-s="${i}" aria-expanded="${sel==m.id}"`:''}><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><span class="t">${esc(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></span></${g}>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-n="${i}">編輯</button><button data-m="${i}">刪除</button></div>`:''}`}).join('')};
-document.addEventListener('click',e=>{if(e.target.closest('.st a'))return;const b=e.target.closest('[data-s]'),v=b&&b.dataset.s!=sel?b.dataset.s:null;if(v==sel)return;sel=v;document.querySelectorAll('[data-s]').forEach(x=>{const on=x.dataset.s==sel;x.setAttribute('aria-expanded',on);x.nextElementSibling.hidden=!on})});
+const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d),my=m.by==me,i=esc(m.id);return `<div class="nt" ${my?`data-s="${i}" tabindex="0"`:''}><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><span class="t">${link(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></span></div>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-n="${i}">編輯</button><button data-m="${i}">刪除</button></div>`:''}`}).join('')};
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches?.('[data-s]'))e.target.click()});
+document.addEventListener('click',e=>{if(e.target.closest('.st a,.nt a'))return;const b=e.target.closest('[data-s]'),v=b&&b.dataset.s!=sel?b.dataset.s:null;if(v==sel)return;sel=v;document.querySelectorAll('[data-s]').forEach(x=>{const on=x.dataset.s==sel;x.nextElementSibling.hidden=!on})});
 // 正在打字時先不重畫，免得中文輸入被打斷；重畫後把輸入框放回原本那一項
 const paint=f=>{const typing=document.activeElement==nt;if(typing&&nt.value){late=true;return}nf.remove();f();const at=open&&[...document.querySelectorAll('[data-p]')].find(e=>e.dataset.p==open);nf.hidden=!at;if(at){at.append(nf);if(typing)nt.focus({preventScroll:true})}};
-nt.onblur=()=>setTimeout(()=>{if(late){late=false;drawDay();drawPrep()}},400);
+nt.onblur=()=>setTimeout(()=>{if(late){late=false;drawDay();drawPrep();drawMemo()}},400);
 nf.onchange=e=>{if(e.target.name=='me')store.set('winter-me',e.target.value)};
 nf.onsubmit=e=>{e.preventDefault();const t=nt.value.trim(),by=nf.elements.me.value,p=open,x=en;if(!t||!by||!p)return;if(!x)store.set('winter-me',by);nt.value='';open=en=sel=null;act(x?{k:'notes',op:'set',id:x,v:{t}}:{k:'notes',op:'add',id:uid(),at:1e9,v:{p,by,t,d:Date.now()}})};
-const compose=(p,x)=>{nt.blur();open=p;en=x?.id||null;late=false;nt.value=x?x.t:'';const me=x?x.by:store.get('winter-me');if(me)nf.elements.me.value=me;nf.firstChild.hidden=!!x;nf.querySelector('.btn').textContent=x?'改好了':'送出';drawDay();drawPrep();if(open)nt.focus()};
+const compose=(p,x)=>{nt.blur();open=p;en=x?.id||null;late=false;nt.value=x?x.t:'';const me=x?x.by:store.get('winter-me');if(me)nf.elements.me.value=me;nf.firstChild.hidden=!!x;nf.querySelector('.btn').textContent=x?'改好了':'送出';drawDay();drawPrep();drawMemo();if(open)nt.focus()};
 const noteClick=e=>{const m=e.target.closest('[data-m]'),o=e.target.closest('[data-o]'),n=e.target.closest('[data-n]');
   if(m){if(en==m.dataset.m)compose(null);del('notes',m.dataset.m,'刪掉筆記了')}
   else if(n){const x=S.notes.find(y=>y.id==n.dataset.n);if(x)compose(x.p,x)}
@@ -94,18 +99,14 @@ $('pf').onsubmit=e=>{e.preventDefault();const t=$('pi').value.trim();if(t){act({
 
 // ── 筆記區：S.memo 每張是 {id, by:v|f, t, d:時間} ──
 const qf=$('qf'),qt=$('qt');let qe=null; // qe＝正在改的那張
-const link=t=>t.split(/(https?:\/\/[^\s<>"'\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]+)/).map((x,i)=>{if(i%2==0)return esc(x);
-  const u=x.replace(/[.,;:!?)\]]+$/,'');let n=u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');try{n=decodeURI(n)}catch{}
-  return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.length>32?n.slice(0,31)+'…':n)}</a>${esc(x.slice(u.length))}`}).join('');
-const drawMemo=()=>{const me=store.get('winter-me'),L=S.memo||[],one=m=>{const t=new Date(m.d),my=m.by==me,i=esc(m.id);
-    return `<div class="st ${m.by=='f'?'f':'v'}"><div class="bd" ${my?`data-s="${i}" tabindex="0"`:''}><p>${link(m.t)}</p><small><b>${esc(S.names[m.by]||'')}</b> ${t.getMonth()+1}/${t.getDate()}</small></div>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-n="${i}">編輯</button><button data-m="${i}">刪除</button></div>`:''}</div>`};
-  $('ql').innerHTML=L.length?[0,1].map(c=>`<div>${L.filter((_,i)=>i%2==c).map(one).join('')}</div>`).join(''):'<p class="hint">還沒有便條，寫下第一張吧。</p>'};
+const drawMemo=()=>paint(()=>{const me=store.get('winter-me'),L=S.memo||[],one=m=>{const t=new Date(m.d),my=m.by==me,i=esc(m.id);
+    return `<div class="st ${m.by=='f'?'f':'v'}" data-p="${i}"><div class="bd" ${my?`data-s="${i}" tabindex="0"`:''}><p>${link(m.t)}</p></div>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-qn="${i}">編輯</button><button data-qm="${i}">刪除</button></div>`:''}<div class="ft"><small><b>${esc(S.names[m.by]||'')}</b> ${t.getMonth()+1}/${t.getDate()}</small><button class="del cm" data-o="${i}" aria-expanded="${open==m.id}" aria-label="在這張便條留言">${talk}</button></div>${notes(m.id)}</div>`};
+  $('ql').innerHTML=L.length?[0,1].map(c=>`<div>${L.filter((_,i)=>i%2==c).map(one).join('')}</div>`).join(''):'<p class="hint">還沒有便條，寫下第一張吧。</p>'});
 const memoEdit=x=>{qe=x?.id||null;qt.value=x?x.t:'';const me=x?x.by:store.get('winter-me');if(me)qf.elements.me2.value=me;qf.querySelector('.pick').hidden=!!x;$('qb').textContent=x?'改好了':'＋ 貼上便條';$('qx').hidden=!x;if(x){qf.scrollIntoView({block:'center'});qt.focus({preventScroll:true})}};
 qf.onchange=e=>{if(e.target.name=='me2'){store.set('winter-me',e.target.value);drawMemo()}};
 qf.onsubmit=e=>{e.preventDefault();const t=qt.value.trim(),by=qf.elements.me2.value,x=qe;if(!t||!by)return;if(!x)store.set('winter-me',by);sel=null;act(x?{k:'memo',op:'set',id:x,v:{t}}:{k:'memo',op:'add',id:uid(),v:{by,t,d:Date.now()}});qt.blur();memoEdit(null)};
 $('qx').onclick=()=>memoEdit(null);
-$('ql').onclick=e=>{const m=e.target.closest('[data-m]'),n=e.target.closest('[data-n]');if(m){if(qe==m.dataset.m)memoEdit(null);del('memo',m.dataset.m,'刪掉一張便條了')}else if(n){const x=S.memo.find(y=>y.id==n.dataset.n);if(x)memoEdit(x)}};
-$('ql').onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('[data-s]'))e.target.click()};
+$('ql').onclick=e=>{const m=e.target.closest('[data-qm]'),n=e.target.closest('[data-qn]');if(m){if(qe==m.dataset.qm)memoEdit(null);del('memo',m.dataset.qm,'刪掉一張便條了')}else if(n){const x=S.memo.find(y=>y.id==n.dataset.qn);if(x)memoEdit(x)}else noteClick(e)};
 
 const draw=()=>{document.title=S.title;$('ti').textContent=S.title;$('td').textContent=S.dates;document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=(e.dataset.pre||'')+S.names[e.dataset.nm]+(e.dataset.suf||''));drawDay();drawMoney();drawPrep();drawMemo();document.querySelector('main').hidden=false;$('msg').hidden=true;bar()};
 const start=()=>{const d=Math.floor((new Date()-new Date(S.start+'T00:00'))/864e5);if(d>=0&&d<S.days.length)day=d};
