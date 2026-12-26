@@ -30,29 +30,41 @@ const fail=e=>{document.querySelector('main').hidden=true;$('msg').hidden=false;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 // ── 筆記：行程和準備事項共用。S.notes 每則是 {id, p:哪一項, by:v|f, t, d:時間}。這支手機是誰，選一次就記住 ──
-const nf=$('nf'),nt=$('nt');let open=null,late=false;
+const nf=$('nf'),nt=$('nt');let open=null,late=false,en=null; // en＝正在改的那則筆記
 let sel=null; // 點自己的筆記才會出現「刪除」
-const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d),my=m.by==me,g=my?'button':'div',i=esc(m.id);return `<${g} class="nt" ${my?`data-s="${i}" aria-expanded="${sel==m.id}"`:''}><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><span class="t">${esc(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></span></${g}>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-m="${i}">刪除</button></div>`:''}`}).join('')};
+const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d),my=m.by==me,g=my?'button':'div',i=esc(m.id);return `<${g} class="nt" ${my?`data-s="${i}" aria-expanded="${sel==m.id}"`:''}><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><span class="t">${esc(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></span></${g}>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-n="${i}">編輯</button><button data-m="${i}">刪除</button></div>`:''}`}).join('')};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-s]'),v=b&&b.dataset.s!=sel?b.dataset.s:null;if(v==sel)return;sel=v;document.querySelectorAll('[data-s]').forEach(x=>{const on=x.dataset.s==sel;x.setAttribute('aria-expanded',on);x.nextElementSibling.hidden=!on})});
 // 正在打字時先不重畫，免得中文輸入被打斷；重畫後把輸入框放回原本那一項
 const paint=f=>{const typing=document.activeElement==nt;if(typing&&nt.value){late=true;return}nf.remove();f();const at=open&&[...document.querySelectorAll('[data-p]')].find(e=>e.dataset.p==open);nf.hidden=!at;if(at){at.append(nf);if(typing)nt.focus({preventScroll:true})}};
 nt.onblur=()=>setTimeout(()=>{if(late){late=false;drawDay();drawPrep()}},400);
 nf.onchange=e=>{if(e.target.name=='me')store.set('winter-me',e.target.value)};
-nf.onsubmit=e=>{e.preventDefault();const t=nt.value.trim(),by=nf.elements.me.value,p=open;if(!t||!by||!p)return;store.set('winter-me',by);nt.value='';open=null;act({k:'notes',op:'add',id:uid(),at:1e9,v:{p,by,t,d:Date.now()}})};
-const noteClick=e=>{const m=e.target.closest('[data-m]'),o=e.target.closest('[data-o]');if(m)del('notes',m.dataset.m,'刪掉筆記了');
-  else if(o){open=open==o.dataset.o?null:o.dataset.o;nt.blur();nt.value='';late=false;const me=store.get('winter-me');if(me)nf.elements.me.value=me;drawDay();drawPrep();if(open)nt.focus()}};
+nf.onsubmit=e=>{e.preventDefault();const t=nt.value.trim(),by=nf.elements.me.value,p=open,x=en;if(!t||!by||!p)return;if(!x)store.set('winter-me',by);nt.value='';open=en=sel=null;act(x?{k:'notes',op:'set',id:x,v:{t}}:{k:'notes',op:'add',id:uid(),at:1e9,v:{p,by,t,d:Date.now()}})};
+const compose=(p,x)=>{nt.blur();open=p;en=x?.id||null;late=false;nt.value=x?x.t:'';const me=x?x.by:store.get('winter-me');if(me)nf.elements.me.value=me;nf.firstChild.hidden=!!x;nf.querySelector('.btn').textContent=x?'改好了':'送出';drawDay();drawPrep();if(open)nt.focus()};
+const noteClick=e=>{const m=e.target.closest('[data-m]'),o=e.target.closest('[data-o]'),n=e.target.closest('[data-n]');
+  if(m){if(en==m.dataset.m)compose(null);del('notes',m.dataset.m,'刪掉筆記了')}
+  else if(n){const x=S.notes.find(y=>y.id==n.dataset.n);if(x)compose(x.p,x)}
+  else if(o)compose(open==o.dataset.o&&!en?null:o.dataset.o)};
 
 // ── 每日行程 ──
 const url=p=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p[1])}&query_place_id=${encodeURIComponent(p[2])}`;
 const drawDay=()=>paint(()=>{const D=S.days[day];
   $('dates').innerHTML=S.days.map((d,i)=>`<li class="${i==day?'on':''}"><button data-d="${i}" ${i==day?'aria-current="date"':''}><i></i><b>${esc(d[0])}</b><small>週${esc(d[1])}</small></button></li>`).join('');
+  $('mini').firstChild.innerHTML=S.days.map((d,i)=>`<button data-d="${i}" ${i==day?'aria-current="date"':''}><span><b>${esc(d[0])}</b> ${esc(d[1])}</span></button>`).join('');
   $('dd').textContent=`${D[0]} 星期${D[1]}`;$('dt').textContent=D[2];$('daypic').innerHTML=svg(D[3]);
   $('tl').innerHTML=D[4].map(([a,b,t,m,k,ps,c,n])=>{const N=notes(n);return `<li><time>${esc(a)}${b?`<small>–${esc(b)}</small>`:''}</time><div class="dot" style="--d:${esc(c)}"></div><article class="box card${N?' has':''}" data-p="${esc(n)}"><div class="pic">${svg(k)}</div><div class="tx"><h3><span>${esc(t)}</span></h3>${m?`<p class="note">${esc(m)}</p>`:''}${N?`</div><div class="ns">${N}</div><div class="mw">`:''}<div class="maps">${ps.map(x=>`<a href="${esc(url(S.places[x]))}" target="_blank" rel="noopener">${pin}<span>${esc(S.places[x][0])}</span></a>`).join('')}</div></div><button class="del cm" data-o="${esc(n)}" aria-expanded="${open==n}" aria-label="在 ${esc(t)} 加筆記">${talk}</button></article></li>`}).join('')});
 $('tl').onclick=noteClick;
 $('dates').onclick=e=>{const b=e.target.closest('button');if(!b)return;nt.blur();day=+b.dataset.d;drawDay();$('dates').querySelector(`[data-d="${day}"]`).focus({preventScroll:true});scrollTo(0,0)};
 
+// 往下滑：標題收起來，分頁留著，大日期被蓋住時換成一排小日期（電腦版的日期本來就固定在左邊，不用換）
+const hd=document.querySelector('header'),MINI=46;
+const bar=()=>{const phone=innerWidth<900,big=$('dates').getBoundingClientRect();hd.style.top=phone?-hd.querySelector('nav').offsetTop+'px':'';
+  const on=phone&&big.height>0&&big.bottom<hd.getBoundingClientRect().bottom+MINI;$('mini').hidden=!on;hd.classList.toggle('m',on)};
+addEventListener('scroll',bar,{passive:true});addEventListener('resize',bar);document.fonts?.ready.then(bar);
+$('mini').onclick=e=>{const b=e.target.closest('button');if(!b)return;nt.blur();day=+b.dataset.d;drawDay();const c=document.querySelector('.day');
+  scrollTo(0,scrollY+c.getBoundingClientRect().top-(hd.offsetHeight-hd.querySelector('nav').offsetTop)-MINI-18);bar();$('mini').querySelector(`[data-d="${day}"]`)?.focus({preventScroll:true})};
+
 // ── 分頁 ──
-const show=v=>{for(const x of['day','money','prep'])$(x).hidden=x!=v;document.querySelectorAll('nav button').forEach(e=>e.dataset.v==v?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'));store.set('winter-tab',v);scrollTo(0,0)};
+const show=v=>{for(const x of['day','money','prep'])$(x).hidden=x!=v;document.querySelectorAll('nav button').forEach(e=>e.dataset.v==v?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'));store.set('winter-tab',v);scrollTo(0,0);bar()};
 document.querySelectorAll('nav button').forEach(e=>e.onclick=()=>show(e.dataset.v));
 
 let undo,tm;const toast=(t,f)=>{undo=f;$('toast').firstChild.textContent=t;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,6000)};
@@ -80,7 +92,7 @@ $('pl').onchange=e=>{const c=e.target.dataset.c;if(c)act({k:'prep',op:'set',id:c
 $('pl').onclick=e=>{const b=e.target.closest('[data-x]');if(b)del('prep',b.dataset.x,'刪掉一項了');else noteClick(e)};
 $('pf').onsubmit=e=>{e.preventDefault();const t=$('pi').value.trim();if(t){act({k:'prep',op:'add',id:uid(),at:1e9,v:{t,done:0}});$('pi').value=''}};
 
-const draw=()=>{document.title=S.title;$('ti').textContent=S.title;$('td').textContent=S.dates;document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=(e.dataset.pre||'')+S.names[e.dataset.nm]+(e.dataset.suf||''));drawDay();drawMoney();drawPrep();document.querySelector('main').hidden=false;$('msg').hidden=true};
+const draw=()=>{document.title=S.title;$('ti').textContent=S.title;$('td').textContent=S.dates;document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=(e.dataset.pre||'')+S.names[e.dataset.nm]+(e.dataset.suf||''));drawDay();drawMoney();drawPrep();document.querySelector('main').hidden=false;$('msg').hidden=true;bar()};
 const start=()=>{const d=Math.floor((new Date()-new Date(S.start+'T00:00'))/864e5);if(d>=0&&d<S.days.length)day=d};
 $('logo').innerHTML=logo;show(store.get('winter-tab')||'day');
 if(DEMO){S=DEMO;start();draw();status()}

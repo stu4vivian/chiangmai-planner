@@ -108,19 +108,23 @@ header{border-bottom-width:1.5px}
 .list .g{border:0;background:none;text-align:left;padding:4px 0;min-height:44px}.no{background:#fff;flex:0 0 auto}.msg{padding:60px 20px;text-align:center}
 .pick input{margin:0}.list{padding-right:4px}.del{margin-right:0}
 
+/* 往下滑時的小日期 */
+header.m{border-bottom-color:transparent}#mini{position:absolute;left:0;right:0;top:100%;height:46px;background:var(--bg);border-bottom:1.5px dashed var(--ink)}#mini .in{display:flex;gap:4px}
+#mini button{flex:1;min-height:44px;margin-top:-6px;border:0;background:none;padding:0;font-size:14px;color:var(--mut);white-space:nowrap}#mini button b{font-weight:700}
+#mini [aria-current]{color:var(--ink)}#mini [aria-current] span{background:var(--blue);border-radius:11px;padding:3px 8px}
 /* 筆記 */
 #day .sync:not(.w){display:none}
 .s .card{grid-template-rows:auto 1fr}.s .tx{grid-area:1/1/3/2}.s .pic{grid-area:1/2}.card .cm{grid-area:2/2;align-self:end;justify-self:center;margin:0 14px 3px 0}.card .cm[aria-expanded=true]{color:var(--ink)}
 .card #nf{grid-column:1/-1;grid-row:3;padding:0 14px 13px}.card .nt{padding:4px 0 0}
 .has{grid-template-rows:auto auto auto!important}.has .tx{grid-area:1/1!important;padding-bottom:0}.ns{grid-area:2/1/3/3;padding:0 14px}.mw{grid-area:3/1;padding:0 4px 9px 14px}.has .cm{grid-area:3/2}.has #nf{grid-row:4}
 #pl li{flex-wrap:wrap;gap:0 4px}#pl .chk{flex:1 1 0;margin-right:4px}#pl .cm{margin-right:-4px}#pl .cm[aria-expanded=true]{color:var(--ink)}
-.nt{flex:0 0 100%;display:flex;align-items:flex-start;gap:9px;padding:2px 0 4px 37px;font-size:14px;line-height:1.5;color:var(--mut)}.nt .t{flex:1;overflow-wrap:anywhere}.nt small{font-size:12px;white-space:nowrap}
+.nt{flex:0 0 100%;display:flex;align-items:flex-start;gap:9px;padding:2px 0 4px 37px;font-size:14px;line-height:1.5;color:var(--mut)}.nt .t{flex:1;overflow-wrap:anywhere}.nt small{font-size:10px;white-space:nowrap}
 .who{flex:none;font-size:12px;font-weight:600;padding:1.5px 8px;border-radius:10px;background:var(--pale)}.who.f{background:#ffdcd6}
-button.nt{border:0;background:none;text-align:left;width:100%;font-weight:inherit}.rm{flex:0 0 100%;padding-left:37px}.card .rm{padding:0}.rm button{min-height:40px;padding:0 10px 0 0;border:0;background:none;font-size:14px;font-weight:600;color:#b3392c}
+button.nt{border:0;background:none;text-align:left;width:100%;font-weight:inherit}.rm{flex:0 0 100%;padding-left:37px}.card .rm{padding:0}.rm button{min-height:44px;min-width:44px;padding:0;margin-right:10px;text-align:left;border:0;background:none;font-size:14px;font-weight:600;color:#2c6594}.rm [data-m]{color:#b3392c}
 #nf{flex:0 0 100%;padding:6px 0 8px 37px;display:grid;gap:8px}#nf .pick label{flex:0 1 auto}#nf .pick span{font-size:14px}
 </style></head><body>
 <header><div class="in"><div class="top"><div class="tile" id="logo"></div><div><h1 id="ti"></h1><p id="td"></p></div></div>
-<nav aria-label="分頁"><button data-v="day">每日行程</button><button data-v="money">記帳</button><button data-v="prep">行前準備</button></nav></div></header>
+<nav aria-label="分頁"><button data-v="day">每日行程</button><button data-v="money">記帳</button><button data-v="prep">行前準備</button></nav></div><div id="mini" hidden><div class="in"></div></div></header>
 <main class="in">
 <section id="day" class="cols"><div class="side"><ol class="dates" id="dates"></ol>
 <div class="box day"><div class="tile" id="daypic"></div><div><p id="dd"></p><h2 id="dt"></h2></div></div>
@@ -136,7 +140,7 @@ button.nt{border:0;background:none;text-align:left;width:100%;font-weight:inheri
 <form class="row" id="pf" style="margin-top:22px"><input id="pi" placeholder="新增準備事項" aria-label="新增準備事項" maxlength="60" required><button class="btn" style="flex:none">＋ 新增</button></form></div>
 <div><p class="sync" data-sync></p><h2 class="t">要準備的事</h2><ul class="box list" id="pl"></ul><form id="nf" hidden><div class="pick"><label><input type="radio" name="me" value="v" required><span data-nm="v" data-pre="我是 "></span></label><label><input type="radio" name="me" value="f"><span data-nm="f" data-pre="我是 "></span></label></div><div class="row"><input id="nt" placeholder="寫個筆記" aria-label="筆記" maxlength="300" autocomplete="off" required><button class="btn" style="flex:none">送出</button></div></form></div></section>
 </main><p class="in msg" id="msg" hidden></p><div class="toast" id="toast" role="status" hidden><span></span><button>復原</button></div>
-<script src="ill.js?v=93b88313"></script><script src="logo.js?v=93b88313"></script><script src="ill2.js?v=93b88313"></script>
+<script src="ill.js?v=90f2f295"></script><script src="logo.js?v=90f2f295"></script><script src="ill2.js?v=90f2f295"></script>
 <script>window.TRIP_CFG={"url": "https://htfwjemyiwikqmjinwou.supabase.co", "key": "sb_publishable_u4WsC2jEAtZuughbmTnS4g_hs46ApK5"}</script>
-<script src="app.js?v=93b88313"></script>
+<script src="app.js?v=90f2f295"></script>
 </body></html>
