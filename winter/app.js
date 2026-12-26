@@ -4,13 +4,14 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const line='fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
 const pin=`<svg viewBox="0 0 24 24" ${line} stroke-width="2.4"><path d="M12 22C5 14 4 12 4 9.5a8 8 0 0 1 16 0C20 12 19 14 12 22z"/><circle cx="12" cy="9.5" r="2.6"/></svg>`;
 const bin=`<svg viewBox="0 0 24 24" ${line} stroke-width="2.2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>`;
+const talk=`<svg viewBox="0 0 24 24" ${line} stroke-width="2"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>`;
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const DEMO=window.TRIP_DEMO,CFG=window.TRIP_CFG||{};
 let S=null,ver=-1,ops=[],busy=false,off=false,day=0,edit=null;
 const id=DEMO?'':(location.hash.match(/t=([0-9a-f-]{36})/)||[])[1]||store.get('winter-id')||'';
 
 // ── 同步：每個動作是一個小指令，存的時候套在最新資料上，兩個人同時改也不會互相蓋掉 ──
-const apply=(d,o)=>{const L=d[o.k],i=L.findIndex(x=>x.id==o.id);
+const apply=(d,o)=>{const L=d[o.k]??=[],i=L.findIndex(x=>x.id==o.id);
   if(o.op=='del'){if(i>=0)L.splice(i,1)}else if(i>=0)L[i]={...L[i],...o.v};else if(o.op=='add')L.splice(Math.min(o.at??0,L.length),0,{id:o.id,...o.v})};
 const keep=()=>{if(!DEMO)store.set('winter-'+id,{S,ver,ops})};
 const rpc=async(f,b)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(`${CFG.url}/rest/v1/rpc/${f}`,{method:'POST',signal:c.signal,headers:{'Content-Type':'application/json',apikey:CFG.key,Authorization:'Bearer '+CFG.key},body:JSON.stringify(b)});if(!r.ok)throw Error(f+' '+r.status);return await r.json()}finally{clearTimeout(t)}};
@@ -23,18 +24,30 @@ const flush=async()=>{if(DEMO||busy)return;busy=true;try{
   else if(!base){const v=await rpc('get_trip_version',{p_id:id});if(v!=ver)base=await pull()}
   off=false;if(base){ops.forEach(o=>apply(base,o));S=base;draw()}
 }catch(e){off=true;if(!S)fail(e)}finally{busy=false;keep();status();if(ops.length&&!off)flush()}};
-const act=(...o)=>{o.forEach(x=>{apply(S,x);ops.push(x)});if(DEMO)ops=[];keep();draw();status();flush()};
+const act=(...o)=>{nt.blur();o.forEach(x=>{apply(S,x);ops.push(x)});if(DEMO)ops=[];keep();draw();status();flush()};
 const status=()=>document.querySelectorAll('[data-sync]').forEach(e=>{e.textContent=DEMO?'樣子頁，這裡改的不會存':off?(ops.length?`沒有網路，有 ${ops.length} 個修改連上後會自動存`:'沒有網路，顯示的是上次的資料'):ops.length?'存檔中':'已同步，兩個人都看得到';e.className='sync'+(DEMO||off||ops.length?' w':'')});
 const fail=e=>{document.querySelector('main').hidden=true;$('msg').hidden=false;$('msg').textContent=!id||e?.message=='none'?'請用完整的私密連結打開這一頁。':'現在連不上資料，請檢查網路後重新整理。'};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
+// ── 筆記：行程和準備事項共用。S.notes 每則是 {id, p:哪一項, by:v|f, t, d:時間}。這支手機是誰，選一次就記住 ──
+const nf=$('nf'),nt=$('nt');let open=null,late=false;
+const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d);return `<div class="nt"><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><p>${esc(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></p>${m.by==me?`<button class="del" data-m="${esc(m.id)}" aria-label="刪除這則筆記">${bin}</button>`:''}</div>`}).join('')};
+// 正在打字時先不重畫，免得中文輸入被打斷；重畫後把輸入框放回原本那一項
+const paint=f=>{const typing=document.activeElement==nt;if(typing&&nt.value){late=true;return}nf.remove();f();const at=open&&[...document.querySelectorAll('[data-p]')].find(e=>e.dataset.p==open);nf.hidden=!at;if(at){at.append(nf);if(typing)nt.focus({preventScroll:true})}};
+nt.onblur=()=>setTimeout(()=>{if(late){late=false;drawDay();drawPrep()}},400);
+nf.onchange=e=>{if(e.target.name=='me')store.set('winter-me',e.target.value)};
+nf.onsubmit=e=>{e.preventDefault();const t=nt.value.trim(),by=nf.elements.me.value,p=open;if(!t||!by||!p)return;store.set('winter-me',by);nt.value='';open=null;act({k:'notes',op:'add',id:uid(),at:1e9,v:{p,by,t,d:Date.now()}})};
+const noteClick=e=>{const m=e.target.closest('[data-m]'),o=e.target.closest('[data-o]');if(m)del('notes',m.dataset.m,'刪掉筆記了');
+  else if(o){open=open==o.dataset.o?null:o.dataset.o;nt.blur();nt.value='';late=false;const me=store.get('winter-me');if(me)nf.elements.me.value=me;drawDay();drawPrep();if(open)nt.focus()}};
+
 // ── 每日行程 ──
 const url=p=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p[1])}&query_place_id=${encodeURIComponent(p[2])}`;
-const drawDay=()=>{const D=S.days[day];
+const drawDay=()=>paint(()=>{const D=S.days[day];
   $('dates').innerHTML=S.days.map((d,i)=>`<li class="${i==day?'on':''}"><button data-d="${i}" ${i==day?'aria-current="date"':''}><i></i><b>${esc(d[0])}</b><small>週${esc(d[1])}</small></button></li>`).join('');
   $('dd').textContent=`${D[0]} 星期${D[1]}`;$('dt').textContent=D[2];$('daypic').innerHTML=svg(D[3]);
-  $('tl').innerHTML=D[4].map(([a,b,t,m,k,ps,c])=>`<li><time>${esc(a)}${b?`<small>–${esc(b)}</small>`:''}</time><div class="dot" style="--d:${esc(c)}"></div><article class="box card"><div class="pic">${svg(k)}</div><div class="tx"><h3><span>${esc(t)}</span></h3>${m?`<p class="note">${esc(m)}</p>`:''}<div class="maps">${ps.map(x=>`<a href="${esc(url(S.places[x]))}" target="_blank" rel="noopener">${pin}<span>${esc(S.places[x][0])}</span></a>`).join('')}</div></div></article></li>`).join('')};
-$('dates').onclick=e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;drawDay();$('dates').querySelector(`[data-d="${day}"]`).focus({preventScroll:true});scrollTo(0,0)};
+  $('tl').innerHTML=D[4].map(([a,b,t,m,k,ps,c,n])=>`<li><time>${esc(a)}${b?`<small>–${esc(b)}</small>`:''}</time><div class="dot" style="--d:${esc(c)}"></div><article class="box card" data-p="${esc(n)}"><div class="pic">${svg(k)}</div><div class="tx"><h3><span>${esc(t)}</span></h3>${m?`<p class="note">${esc(m)}</p>`:''}${notes(n)}<div class="maps">${ps.map(x=>`<a href="${esc(url(S.places[x]))}" target="_blank" rel="noopener">${pin}<span>${esc(S.places[x][0])}</span></a>`).join('')}</div></div><button class="del cm" data-o="${esc(n)}" aria-expanded="${open==n}" aria-label="在 ${esc(t)} 加筆記">${talk}</button></article></li>`).join('')});
+$('tl').onclick=noteClick;
+$('dates').onclick=e=>{const b=e.target.closest('button');if(!b)return;nt.blur();day=+b.dataset.d;drawDay();$('dates').querySelector(`[data-d="${day}"]`).focus({preventScroll:true});scrollTo(0,0)};
 
 // ── 分頁 ──
 const show=v=>{for(const x of['day','money','prep'])$(x).hidden=x!=v;document.querySelectorAll('nav button').forEach(e=>e.dataset.v==v?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'));store.set('winter-tab',v);scrollTo(0,0)};
@@ -58,14 +71,14 @@ $('mx').onclick=()=>editing(null);
 $('mf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),n=$('mn').value.trim(),a=+$('ma').value;if(!n||!(a>0))return;const v={n,c:$('mc').value,a,by:f.get('by'),fo:f.get('for')};act(edit?{k:'money',op:'set',id:edit.id,v}:{k:'money',op:'add',id:uid(),v});editing(null)};
 
 // ── 行前準備 ──
-const drawPrep=()=>{const P=S.prep,d=P.filter(x=>x.done).length,n=P.length,foc=document.activeElement?.dataset?.c;$('pn').textContent=`${d} / ${n}`;$('pb').style.width=(n?d/n*100:0)+'%';$('pt').textContent=n&&d==n?'都準備好了':`還有 ${n-d} 件`;
-  $('pl').innerHTML=P.map(x=>`<li><label class="chk"><input type="checkbox" data-c="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.t)}</span></label><button class="del" data-x="${esc(x.id)}" aria-label="刪除 ${esc(x.t)}">${bin}</button></li>`).join('')||'<li>還沒有準備事項</li>';
-  if(foc)[...$('pl').querySelectorAll('input')].find(e=>e.dataset.c==foc)?.focus({preventScroll:true})};
-$('pl').onchange=e=>act({k:'prep',op:'set',id:e.target.dataset.c,v:{done:+e.target.checked}});
-$('pl').onclick=e=>{const b=e.target.closest('[data-x]');if(b)del('prep',b.dataset.x,'刪掉一項了')};
+const drawPrep=()=>paint(()=>{const P=S.prep,d=P.filter(x=>x.done).length,n=P.length,foc=document.activeElement?.dataset?.c;$('pn').textContent=`${d} / ${n}`;$('pb').style.width=(n?d/n*100:0)+'%';$('pt').textContent=n&&d==n?'都準備好了':`還有 ${n-d} 件`;
+  $('pl').innerHTML=P.map(x=>`<li data-p="${esc(x.id)}"><label class="chk"><input type="checkbox" data-c="${esc(x.id)}" ${x.done?'checked':''}><span>${esc(x.t)}</span></label><button class="del cm" data-o="${esc(x.id)}" aria-expanded="${open==x.id}" aria-label="在 ${esc(x.t)} 加筆記">${talk}</button><button class="del" data-x="${esc(x.id)}" aria-label="刪除 ${esc(x.t)}">${bin}</button>${notes(x.id)}</li>`).join('')||'<li>還沒有準備事項</li>';
+  if(foc)[...$('pl').querySelectorAll('input')].find(e=>e.dataset.c==foc)?.focus({preventScroll:true})});
+$('pl').onchange=e=>{const c=e.target.dataset.c;if(c)act({k:'prep',op:'set',id:c,v:{done:+e.target.checked}})};
+$('pl').onclick=e=>{const b=e.target.closest('[data-x]');if(b)del('prep',b.dataset.x,'刪掉一項了');else noteClick(e)};
 $('pf').onsubmit=e=>{e.preventDefault();const t=$('pi').value.trim();if(t){act({k:'prep',op:'add',id:uid(),at:1e9,v:{t,done:0}});$('pi').value=''}};
 
-const draw=()=>{document.title=S.title;$('ti').textContent=S.title;$('td').textContent=S.dates;document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=S.names[e.dataset.nm]+(e.dataset.suf||''));drawDay();drawMoney();drawPrep();document.querySelector('main').hidden=false;$('msg').hidden=true};
+const draw=()=>{document.title=S.title;$('ti').textContent=S.title;$('td').textContent=S.dates;document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=(e.dataset.pre||'')+S.names[e.dataset.nm]+(e.dataset.suf||''));drawDay();drawMoney();drawPrep();document.querySelector('main').hidden=false;$('msg').hidden=true};
 const start=()=>{const d=Math.floor((new Date()-new Date(S.start+'T00:00'))/864e5);if(d>=0&&d<S.days.length)day=d};
 $('logo').innerHTML=logo;show(store.get('winter-tab')||'day');
 if(DEMO){S=DEMO;start();draw();status()}
