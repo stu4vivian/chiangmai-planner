@@ -33,7 +33,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const nf=$('nf'),nt=$('nt');let open=null,late=false,en=null; // en＝正在改的那則筆記
 let sel=null; // 點自己的筆記才會出現「刪除」
 const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d),my=m.by==me,g=my?'button':'div',i=esc(m.id);return `<${g} class="nt" ${my?`data-s="${i}" aria-expanded="${sel==m.id}"`:''}><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><span class="t">${esc(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></span></${g}>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-n="${i}">編輯</button><button data-m="${i}">刪除</button></div>`:''}`}).join('')};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-s]'),v=b&&b.dataset.s!=sel?b.dataset.s:null;if(v==sel)return;sel=v;document.querySelectorAll('[data-s]').forEach(x=>{const on=x.dataset.s==sel;x.setAttribute('aria-expanded',on);x.nextElementSibling.hidden=!on})});
+document.addEventListener('click',e=>{if(e.target.closest('.st a'))return;const b=e.target.closest('[data-s]'),v=b&&b.dataset.s!=sel?b.dataset.s:null;if(v==sel)return;sel=v;document.querySelectorAll('[data-s]').forEach(x=>{const on=x.dataset.s==sel;x.setAttribute('aria-expanded',on);x.nextElementSibling.hidden=!on})});
 // 正在打字時先不重畫，免得中文輸入被打斷；重畫後把輸入框放回原本那一項
 const paint=f=>{const typing=document.activeElement==nt;if(typing&&nt.value){late=true;return}nf.remove();f();const at=open&&[...document.querySelectorAll('[data-p]')].find(e=>e.dataset.p==open);nf.hidden=!at;if(at){at.append(nf);if(typing)nt.focus({preventScroll:true})}};
 nt.onblur=()=>setTimeout(()=>{if(late){late=false;drawDay();drawPrep()}},400);
@@ -64,7 +64,7 @@ $('mini').onclick=e=>{const b=e.target.closest('button');if(!b)return;nt.blur();
   scrollTo(0,scrollY+c.getBoundingClientRect().top-(hd.offsetHeight-hd.querySelector('nav').offsetTop)-MINI-18);bar();$('mini').querySelector(`[data-d="${day}"]`)?.focus({preventScroll:true})};
 
 // ── 分頁 ──
-const show=v=>{for(const x of['day','money','prep'])$(x).hidden=x!=v;document.querySelectorAll('nav button').forEach(e=>e.dataset.v==v?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'));store.set('winter-tab',v);scrollTo(0,0);bar()};
+const show=v=>{for(const x of['day','money','prep','memo'])$(x).hidden=x!=v;document.querySelectorAll('nav button').forEach(e=>e.dataset.v==v?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'));store.set('winter-tab',v);if(v=='memo'&&!$('qf').querySelector('[name=me2]:checked')){const me=store.get('winter-me');if(me)$('qf').elements.me2.value=me}scrollTo(0,0);bar()};
 document.querySelectorAll('nav button').forEach(e=>e.onclick=()=>show(e.dataset.v));
 
 let undo,tm;const toast=(t,f)=>{undo=f;$('toast').firstChild.textContent=t;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,6000)};
@@ -92,7 +92,22 @@ $('pl').onchange=e=>{const c=e.target.dataset.c;if(c)act({k:'prep',op:'set',id:c
 $('pl').onclick=e=>{const b=e.target.closest('[data-x]');if(b)del('prep',b.dataset.x,'刪掉一項了');else noteClick(e)};
 $('pf').onsubmit=e=>{e.preventDefault();const t=$('pi').value.trim();if(t){act({k:'prep',op:'add',id:uid(),at:1e9,v:{t,done:0}});$('pi').value=''}};
 
-const draw=()=>{document.title=S.title;$('ti').textContent=S.title;$('td').textContent=S.dates;document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=(e.dataset.pre||'')+S.names[e.dataset.nm]+(e.dataset.suf||''));drawDay();drawMoney();drawPrep();document.querySelector('main').hidden=false;$('msg').hidden=true;bar()};
+// ── 筆記區：S.memo 每張是 {id, by:v|f, t, d:時間} ──
+const qf=$('qf'),qt=$('qt');let qe=null; // qe＝正在改的那張
+const link=t=>t.split(/(https?:\/\/[^\s<>"'\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]+)/).map((x,i)=>{if(i%2==0)return esc(x);
+  const u=x.replace(/[.,;:!?)\]]+$/,'');let n=u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');try{n=decodeURI(n)}catch{}
+  return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n.length>32?n.slice(0,31)+'…':n)}</a>${esc(x.slice(u.length))}`}).join('');
+const drawMemo=()=>{const me=store.get('winter-me'),L=S.memo||[],one=m=>{const t=new Date(m.d),my=m.by==me,i=esc(m.id);
+    return `<div class="st ${m.by=='f'?'f':'v'}"><div class="bd" ${my?`data-s="${i}" tabindex="0"`:''}><p>${link(m.t)}</p><small><b>${esc(S.names[m.by]||'')}</b> ${t.getMonth()+1}/${t.getDate()}</small></div>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-n="${i}">編輯</button><button data-m="${i}">刪除</button></div>`:''}</div>`};
+  $('ql').innerHTML=L.length?[0,1].map(c=>`<div>${L.filter((_,i)=>i%2==c).map(one).join('')}</div>`).join(''):'<p class="hint">還沒有便條，寫下第一張吧。</p>'};
+const memoEdit=x=>{qe=x?.id||null;qt.value=x?x.t:'';const me=x?x.by:store.get('winter-me');if(me)qf.elements.me2.value=me;qf.querySelector('.pick').hidden=!!x;$('qb').textContent=x?'改好了':'＋ 貼上便條';$('qx').hidden=!x;if(x){qf.scrollIntoView({block:'center'});qt.focus({preventScroll:true})}};
+qf.onchange=e=>{if(e.target.name=='me2'){store.set('winter-me',e.target.value);drawMemo()}};
+qf.onsubmit=e=>{e.preventDefault();const t=qt.value.trim(),by=qf.elements.me2.value,x=qe;if(!t||!by)return;if(!x)store.set('winter-me',by);sel=null;act(x?{k:'memo',op:'set',id:x,v:{t}}:{k:'memo',op:'add',id:uid(),v:{by,t,d:Date.now()}});qt.blur();memoEdit(null)};
+$('qx').onclick=()=>memoEdit(null);
+$('ql').onclick=e=>{const m=e.target.closest('[data-m]'),n=e.target.closest('[data-n]');if(m){if(qe==m.dataset.m)memoEdit(null);del('memo',m.dataset.m,'刪掉一張便條了')}else if(n){const x=S.memo.find(y=>y.id==n.dataset.n);if(x)memoEdit(x)}};
+$('ql').onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('[data-s]'))e.target.click()};
+
+const draw=()=>{document.title=S.title;$('ti').textContent=S.title;$('td').textContent=S.dates;document.querySelectorAll('[data-nm]').forEach(e=>e.textContent=(e.dataset.pre||'')+S.names[e.dataset.nm]+(e.dataset.suf||''));drawDay();drawMoney();drawPrep();drawMemo();document.querySelector('main').hidden=false;$('msg').hidden=true;bar()};
 const start=()=>{const d=Math.floor((new Date()-new Date(S.start+'T00:00'))/864e5);if(d>=0&&d<S.days.length)day=d};
 $('logo').innerHTML=logo;show(store.get('winter-tab')||'day');
 if(DEMO){S=DEMO;start();draw();status()}
