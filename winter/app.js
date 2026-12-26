@@ -31,7 +31,9 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 // ── 筆記：行程和準備事項共用。S.notes 每則是 {id, p:哪一項, by:v|f, t, d:時間}。這支手機是誰，選一次就記住 ──
 const nf=$('nf'),nt=$('nt');let open=null,late=false;
-const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d);return `<div class="nt"><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><p>${esc(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></p>${m.by==me?`<button class="del" data-m="${esc(m.id)}" aria-label="刪除這則筆記">${bin}</button>`:''}</div>`}).join('')};
+let sel=null; // 點自己的筆記才會出現「刪除」
+const notes=p=>{const me=store.get('winter-me');return (S.notes||[]).filter(m=>m.p==p).map(m=>{const t=new Date(m.d),my=m.by==me,g=my?'button':'div',i=esc(m.id);return `<${g} class="nt" ${my?`data-s="${i}" aria-expanded="${sel==m.id}"`:''}><b class="who ${m.by=='f'?'f':'v'}">${esc(S.names[m.by]||'')}</b><span class="t">${esc(m.t)} <small>${t.getMonth()+1}/${t.getDate()}</small></span></${g}>${my?`<div class="rm" ${sel==m.id?'':'hidden'}><button data-m="${i}">刪除</button></div>`:''}`}).join('')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-s]'),v=b&&b.dataset.s!=sel?b.dataset.s:null;if(v==sel)return;sel=v;document.querySelectorAll('[data-s]').forEach(x=>{const on=x.dataset.s==sel;x.setAttribute('aria-expanded',on);x.nextElementSibling.hidden=!on})});
 // 正在打字時先不重畫，免得中文輸入被打斷；重畫後把輸入框放回原本那一項
 const paint=f=>{const typing=document.activeElement==nt;if(typing&&nt.value){late=true;return}nf.remove();f();const at=open&&[...document.querySelectorAll('[data-p]')].find(e=>e.dataset.p==open);nf.hidden=!at;if(at){at.append(nf);if(typing)nt.focus({preventScroll:true})}};
 nt.onblur=()=>setTimeout(()=>{if(late){late=false;drawDay();drawPrep()}},400);
@@ -45,7 +47,7 @@ const url=p=>`https://www.google.com/maps/search/?api=1&query=${encodeURICompone
 const drawDay=()=>paint(()=>{const D=S.days[day];
   $('dates').innerHTML=S.days.map((d,i)=>`<li class="${i==day?'on':''}"><button data-d="${i}" ${i==day?'aria-current="date"':''}><i></i><b>${esc(d[0])}</b><small>週${esc(d[1])}</small></button></li>`).join('');
   $('dd').textContent=`${D[0]} 星期${D[1]}`;$('dt').textContent=D[2];$('daypic').innerHTML=svg(D[3]);
-  $('tl').innerHTML=D[4].map(([a,b,t,m,k,ps,c,n])=>`<li><time>${esc(a)}${b?`<small>–${esc(b)}</small>`:''}</time><div class="dot" style="--d:${esc(c)}"></div><article class="box card" data-p="${esc(n)}"><div class="pic">${svg(k)}</div><div class="tx"><h3><span>${esc(t)}</span></h3>${m?`<p class="note">${esc(m)}</p>`:''}${notes(n)}<div class="maps">${ps.map(x=>`<a href="${esc(url(S.places[x]))}" target="_blank" rel="noopener">${pin}<span>${esc(S.places[x][0])}</span></a>`).join('')}</div></div><button class="del cm" data-o="${esc(n)}" aria-expanded="${open==n}" aria-label="在 ${esc(t)} 加筆記">${talk}</button></article></li>`).join('')});
+  $('tl').innerHTML=D[4].map(([a,b,t,m,k,ps,c,n])=>{const N=notes(n);return `<li><time>${esc(a)}${b?`<small>–${esc(b)}</small>`:''}</time><div class="dot" style="--d:${esc(c)}"></div><article class="box card${N?' has':''}" data-p="${esc(n)}"><div class="pic">${svg(k)}</div><div class="tx"><h3><span>${esc(t)}</span></h3>${m?`<p class="note">${esc(m)}</p>`:''}${N?`</div><div class="ns">${N}</div><div class="mw">`:''}<div class="maps">${ps.map(x=>`<a href="${esc(url(S.places[x]))}" target="_blank" rel="noopener">${pin}<span>${esc(S.places[x][0])}</span></a>`).join('')}</div></div><button class="del cm" data-o="${esc(n)}" aria-expanded="${open==n}" aria-label="在 ${esc(t)} 加筆記">${talk}</button></article></li>`}).join('')});
 $('tl').onclick=noteClick;
 $('dates').onclick=e=>{const b=e.target.closest('button');if(!b)return;nt.blur();day=+b.dataset.d;drawDay();$('dates').querySelector(`[data-d="${day}"]`).focus({preventScroll:true});scrollTo(0,0)};
 

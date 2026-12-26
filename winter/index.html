@@ -100,7 +100,7 @@ header{border-bottom-width:1.5px}
 .settle,.two div,input,select,.pick span{border-width:1.5px}.settle{font-weight:700}.big{font-size:32px;font-weight:700}.pick input:checked+span{box-shadow:none}
 .list li{border-bottom-width:1px}.list .tile{width:46px;height:36px}.list .tile svg{width:46px}.list .g b,.list .amt{font-weight:600}.list .amt{font-size:17px}
 .chk input{width:24px;height:24px;border-width:1.5px;border-radius:7px}.bar{height:12px;border-width:1.5px}
-@media(min-width:900px){.s .pic{width:68px;height:51px;margin:16px 20px 10px 0}.s .pic svg{width:68px}.card h3{font-size:19px}.card .tx{padding:14px 10px 10px 20px}.tl time{font-size:17px}}
+@media(min-width:900px){.ns{padding:0 20px!important}.mw{padding-left:20px!important}.s .pic{width:68px;height:51px;margin:16px 20px 10px 0}.s .pic svg{width:68px}.card h3{font-size:19px}.card .tx{padding:14px 10px 10px 20px}.tl time{font-size:17px}}
 .top>div:last-child{display:flex;align-items:baseline;gap:9px;white-space:nowrap}.top p{font-size:13px}.top .tile{width:46px;height:36px}.top .tile svg{width:56px}.top .tile{width:52px;height:42px}
 .day h2{font-size:21px;text-wrap:balance}
 .dates button{background:none;border:0;padding:0;width:100%;min-height:78px;display:flex;flex-direction:column;align-items:center;font-weight:700;line-height:1.35;position:relative}
@@ -111,11 +111,12 @@ header{border-bottom-width:1.5px}
 /* 筆記 */
 #day .sync:not(.w){display:none}
 .s .card{grid-template-rows:auto 1fr}.s .tx{grid-area:1/1/3/2}.s .pic{grid-area:1/2}.card .cm{grid-area:2/2;align-self:end;justify-self:center;margin:0 14px 3px 0}.card .cm[aria-expanded=true]{color:var(--ink)}
-.card #nf{grid-column:1/-1;grid-row:3;padding:0 14px 13px}.card .nt{padding:5px 0 0}.card .nt .del{margin-right:-6px}
+.card #nf{grid-column:1/-1;grid-row:3;padding:0 14px 13px}.card .nt{padding:4px 0 0}
+.has{grid-template-rows:auto auto auto!important}.has .tx{grid-area:1/1!important;padding-bottom:0}.ns{grid-area:2/1/3/3;padding:0 14px}.mw{grid-area:3/1;padding:0 4px 9px 14px}.has .cm{grid-area:3/2}.has #nf{grid-row:4}
 #pl li{flex-wrap:wrap;gap:0 4px}#pl .chk{flex:1 1 0;margin-right:4px}#pl .cm{margin-right:-4px}#pl .cm[aria-expanded=true]{color:var(--ink)}
-.nt{flex:0 0 100%;display:flex;align-items:flex-start;gap:9px;padding:2px 0 4px 37px;font-size:14px;line-height:1.5;color:var(--mut)}.nt p{flex:1;overflow-wrap:anywhere}.nt small{font-size:12px;white-space:nowrap}
+.nt{flex:0 0 100%;display:flex;align-items:flex-start;gap:9px;padding:2px 0 4px 37px;font-size:14px;line-height:1.5;color:var(--mut)}.nt .t{flex:1;overflow-wrap:anywhere}.nt small{font-size:12px;white-space:nowrap}
 .who{flex:none;font-size:12px;font-weight:600;padding:1.5px 8px;border-radius:10px;background:var(--pale)}.who.f{background:#ffdcd6}
-.nt .del{margin-block:-9px}.nt .del svg{width:17px}
+button.nt{border:0;background:none;text-align:left;width:100%;font-weight:inherit}.rm{flex:0 0 100%;padding-left:37px}.card .rm{padding:0}.rm button{min-height:40px;padding:0 10px 0 0;border:0;background:none;font-size:14px;font-weight:600;color:#b3392c}
 #nf{flex:0 0 100%;padding:6px 0 8px 37px;display:grid;gap:8px}#nf .pick label{flex:0 1 auto}#nf .pick span{font-size:14px}
 </style></head><body>
 <header><div class="in"><div class="top"><div class="tile" id="logo"></div><div><h1 id="ti"></h1><p id="td"></p></div></div>
@@ -135,7 +136,7 @@ header{border-bottom-width:1.5px}
 <form class="row" id="pf" style="margin-top:22px"><input id="pi" placeholder="新增準備事項" aria-label="新增準備事項" maxlength="60" required><button class="btn" style="flex:none">＋ 新增</button></form></div>
 <div><p class="sync" data-sync></p><h2 class="t">要準備的事</h2><ul class="box list" id="pl"></ul><form id="nf" hidden><div class="pick"><label><input type="radio" name="me" value="v" required><span data-nm="v" data-pre="我是 "></span></label><label><input type="radio" name="me" value="f"><span data-nm="f" data-pre="我是 "></span></label></div><div class="row"><input id="nt" placeholder="寫個筆記" aria-label="筆記" maxlength="300" autocomplete="off" required><button class="btn" style="flex:none">送出</button></div></form></div></section>
 </main><p class="in msg" id="msg" hidden></p><div class="toast" id="toast" role="status" hidden><span></span><button>復原</button></div>
-<script src="ill.js?v=c2a2bd2a"></script><script src="logo.js?v=c2a2bd2a"></script><script src="ill2.js?v=c2a2bd2a"></script>
+<script src="ill.js?v=93b88313"></script><script src="logo.js?v=93b88313"></script><script src="ill2.js?v=93b88313"></script>
 <script>window.TRIP_CFG={"url": "https://htfwjemyiwikqmjinwou.supabase.co", "key": "sb_publishable_u4WsC2jEAtZuughbmTnS4g_hs46ApK5"}</script>
-<script src="app.js?v=c2a2bd2a"></script>
+<script src="app.js?v=93b88313"></script>
 </body></html>
